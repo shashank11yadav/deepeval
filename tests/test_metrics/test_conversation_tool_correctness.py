@@ -318,3 +318,28 @@ def test_pinned_call_removal_is_by_position_not_by_equality():
     )
     assert score == 1
     assert [c["score"] for c in metric.check_scores] == [1, 1]
+
+
+@pytest.mark.parametrize(
+    "destinations, expected_score, wrong_inputs",
+    [
+        (["x", "y"], 2 / 3, False),
+        (["y", "x"], 1 / 3, True),
+    ],
+)
+def test_reason_breaks_unordered_ties_like_the_score(
+    destinations, expected_score, wrong_inputs
+):
+    metric = ConversationToolCorrectnessMetric(
+        evaluation_params=[ToolCallParams.INPUT_PARAMETERS]
+    )
+    case = _conversation(
+        [_search(d) for d in destinations],
+        expected_tools=[ToolCall(name="search_flights"), _search("x"), _book()],
+    )
+
+    assert metric.measure(case, _show_indicator=False) == pytest.approx(
+        expected_score
+    )
+    assert "missing tools" in metric.reason
+    assert ("different input parameters" in metric.reason) is wrong_inputs
